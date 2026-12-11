@@ -20,6 +20,7 @@ from app.schemas import (
     TicketCreateRequest,
     TicketDetailResponse,
     TicketImportRequest,
+    TicketMessageCreateRequest,
     TicketSummaryResponse,
 )
 from app.services.classifier import classify_ticket
@@ -269,6 +270,22 @@ def list_queues_with_counts(db: Session) -> List[QueueResponse]:
     ]
 
 
+def _compute_sla_status(ticket: Ticket) -> tuple[Optional[int], bool]:
+    """Return (sla_remaining_seconds, sla_breached) handling UTC/naive SQLite timestamps."""
+    if ticket.sla_due_at is None:
+        return None, False
+
+    due = _normalize_timestamp(ticket.sla_due_at)
+    if ticket.status == "resolved":
+        ref_time = _normalize_timestamp(ticket.resolved_at or ticket.updated_at)
+        remaining = int((due - ref_time).total_seconds())
+        return remaining, remaining < 0
+
+    now = datetime.now(timezone.utc)
+    remaining = int((due - now).total_seconds())
+    return remaining, remaining < 0
+
+
 def _to_summary(ticket: Ticket) -> TicketSummaryResponse:
     messages = ticket.messages or []
     public_msgs = [m for m in messages if m.sender_type != "system" and not m.is_internal_note]
@@ -277,6 +294,8 @@ def _to_summary(ticket: Ticket) -> TicketSummaryResponse:
     if preview_source:
         raw = preview_source.body.strip().replace("\n", " ")
         preview = raw[:140] + ("..." if len(raw) > 140 else "")
+
+    sla_remaining_seconds, sla_breached = _compute_sla_status(ticket)
 
     return TicketSummaryResponse(
         id=ticket.id,
@@ -293,6 +312,10 @@ def _to_summary(ticket: Ticket) -> TicketSummaryResponse:
         queue_id=ticket.queue_id,
         queue_name=ticket.queue.name if ticket.queue else "",
         sla_due_at=ticket.sla_due_at,
+        sla_remaining_seconds=sla_remaining_seconds,
+        sla_breached=sla_breached,
+        first_responded_at=ticket.first_responded_at,
+        resolved_at=ticket.resolved_at,
         created_at=ticket.created_at,
         updated_at=ticket.updated_at,
         message_count=len(messages),
@@ -333,8 +356,8 @@ def list_tickets(
     return [_to_summary(ticket) for ticket in tickets]
 
 
-def get_ticket_detail(db: Session, ticket_ref: int | str) -> Optional[TicketDetailResponse]:
-    """Fetch a single ticket with messages and corrections by numeric ID or CEH-XXXX number."""
+def get_ticket_model_by_ref(db: Session, ticket_ref: int | str) -> Optional[Ticket]:
+    """Fetch ORM Ticket by numeric ID or CEH-XXXX ticket_number."""
     stmt = select(Ticket).options(
         joinedload(Ticket.queue),
         joinedload(Ticket.messages),
@@ -345,7 +368,22 @@ def get_ticket_detail(db: Session, ticket_ref: int | str) -> Optional[TicketDeta
     else:
         stmt = stmt.where(Ticket.ticket_number == str(ticket_ref).upper())
 
-    ticket = db.scalars(stmt).unique().first()
+    return db.scalars(stmt).unique().first()
+
+
+def _require_ticket(db: Session, ticket_ref: int | str) -> Ticket:
+    ticket = get_ticket_model_by_ref(db, ticket_ref)
+    if ticket is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail=f"Ticket '{ticket_ref}' not found.",
+        )
+    return ticket
+
+
+def get_ticket_detail(db: Session, ticket_ref: int | str) -> Optional[TicketDetailResponse]:
+    """Fetch a single ticket with messages and corrections by numeric ID or CEH-XXXX number."""
+    ticket = get_ticket_model_by_ref(db, ticket_ref)
     if ticket is None:
         return None
 
@@ -364,22 +402,7 @@ def classify_and_route_ticket(
     agent_user: User,
 ) -> TicketDetailResponse:
     """Apply agent category/urgency/queue overrides with correction & message audit logging."""
-    stmt = select(Ticket).options(
-        joinedload(Ticket.queue),
-        joinedload(Ticket.messages),
-        joinedload(Ticket.corrections),
-    )
-    if isinstance(ticket_ref, int) or (isinstance(ticket_ref, str) and ticket_ref.isdigit()):
-        stmt = stmt.where(Ticket.id == int(ticket_ref))
-    else:
-        stmt = stmt.where(Ticket.ticket_number == str(ticket_ref).upper())
-
-    ticket = db.scalars(stmt).unique().first()
-    if ticket is None:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail=f"Ticket '{ticket_ref}' not found.",
-        )
+    ticket = _require_ticket(db, ticket_ref)
 
     now = datetime.now(timezone.utc)
     changes: List[tuple[str, str, str]] = []
@@ -434,6 +457,68 @@ def classify_and_route_ticket(
     return get_ticket_detail(db, ticket.id)
 
 
+def add_staff_message(
+    db: Session,
+    ticket_ref: int | str,
+    payload: TicketMessageCreateRequest,
+    agent_user: User,
+) -> TicketDetailResponse:
+    """Post a public reply or private internal note from an authenticated staff member."""
+    ticket = _require_ticket(db, ticket_ref)
+    now = datetime.now(timezone.utc)
+
+    db.add(
+        Message(
+            ticket_id=ticket.id,
+            sender_type="agent",
+            is_internal_note=payload.is_internal_note,
+            body=payload.body,
+            created_at=now,
+        )
+    )
+    if not payload.is_internal_note and ticket.first_responded_at is None:
+        ticket.first_responded_at = now
+    ticket.updated_at = now
+
+    db.commit()
+    db.expire_all()
+    return get_ticket_detail(db, ticket.id)
+
+
+def update_ticket_status(
+    db: Session,
+    ticket_ref: int | str,
+    new_status: str,
+    agent_user: User,
+) -> TicketDetailResponse:
+    """Update ticket status, logging an internal system audit entry and resolved_at."""
+    ticket = _require_ticket(db, ticket_ref)
+    old_status = ticket.status
+    if new_status != old_status:
+        now = datetime.now(timezone.utc)
+        ticket.status = new_status
+        ticket.updated_at = now
+        if new_status == "resolved":
+            if ticket.resolved_at is None:
+                ticket.resolved_at = now
+        elif old_status == "resolved":
+            ticket.resolved_at = None
+
+        db.add(
+            Message(
+                ticket_id=ticket.id,
+                sender_type="system",
+                is_internal_note=True,
+                body=f"Agent {agent_user.name} changed status from {old_status} to {new_status}",
+                created_at=now,
+            )
+        )
+        db.commit()
+        db.expire_all()
+
+    return get_ticket_detail(db, ticket.id)
+
+
 def track_public_ticket(
     db: Session, *, ticket_number: str, email: str
 ) -> Optional[PublicTicketTrackResponse]:
@@ -458,7 +543,7 @@ def track_public_ticket(
     public_messages = [
         PublicMessageResponse.model_validate(m)
         for m in ticket.messages
-        if not m.is_internal_note
+        if not m.is_internal_note and m.sender_type != "system"
     ]
     return PublicTicketTrackResponse(
         ticket_number=ticket.ticket_number,

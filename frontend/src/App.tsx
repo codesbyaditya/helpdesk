@@ -4,6 +4,7 @@ import { RequireStaffAuth } from './components/RequireStaffAuth';
 import { AdminRulesPage } from './pages/AdminRulesPage';
 import { CustomerPortalPage } from './pages/CustomerPortalPage';
 import { LoginPage } from './pages/LoginPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 
 export function App() {
@@ -18,6 +19,14 @@ export function App() {
           element={
             <RequireStaffAuth>
               <WorkspacePage />
+            </RequireStaffAuth>
+          }
+        />
+        <Route
+          path="/reports"
+          element={
+            <RequireStaffAuth>
+              <ReportsPage />
             </RequireStaffAuth>
           }
         />

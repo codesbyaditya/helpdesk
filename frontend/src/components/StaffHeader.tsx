@@ -34,6 +34,9 @@ export function StaffHeader() {
           <NavLink to="/workspace" className={navClass}>
             Workspace
           </NavLink>
+          <NavLink to="/reports" className={navClass}>
+            Reports
+          </NavLink>
           {user?.role === 'admin' && (
             <NavLink to="/admin/rules" className={navClass}>
               Routing Rules

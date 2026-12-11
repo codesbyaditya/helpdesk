@@ -33,11 +33,27 @@ engine = _create_engine()
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
 
 
+def _ensure_sqlite_migrations(bind_engine) -> None:
+    """Safely add newly introduced columns to existing SQLite tables."""
+    if not str(bind_engine.url).startswith("sqlite"):
+        return
+    with bind_engine.begin() as conn:
+        cols = {
+            row[1]
+            for row in conn.exec_driver_sql("PRAGMA table_info(tickets)").fetchall()
+        }
+        if "first_responded_at" not in cols:
+            conn.exec_driver_sql("ALTER TABLE tickets ADD COLUMN first_responded_at DATETIME")
+        if "resolved_at" not in cols:
+            conn.exec_driver_sql("ALTER TABLE tickets ADD COLUMN resolved_at DATETIME")
+
+
 def init_db() -> None:
-    """Create all database tables if they do not exist."""
+    """Create all database tables if they do not exist and apply light column migrations."""
     from app import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    _ensure_sqlite_migrations(engine)
 
 
 def get_db() -> Generator[Session, None, None]:

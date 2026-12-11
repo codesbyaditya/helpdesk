@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.routers.auth import router as auth_router
 from app.routers.queues import router as queues_router
+from app.routers.reports import router as reports_router
 from app.routers.rules import router as rules_router
 from app.routers.tickets import router as tickets_router
 from app.services.auth_service import ensure_default_users
@@ -53,6 +54,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(queues_router)
+    app.include_router(reports_router)
     app.include_router(tickets_router)
     app.include_router(rules_router)
 

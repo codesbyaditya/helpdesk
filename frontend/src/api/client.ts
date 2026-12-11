@@ -1,15 +1,18 @@
 import type {
   AdminSettings,
+  DraftReplyResponse,
   HealthResponse,
   LoginResponse,
   PublicTicketTrack,
   QueueItem,
+  ReportsSummary,
   RoutingRuleItem,
   RoutingRulePayload,
   StaffUser,
   TicketClassifyRoutePayload,
   TicketCreatePayload,
   TicketDetail,
+  TicketStatus,
   TicketSummary,
 } from '../types/ticket';
 
@@ -225,5 +228,50 @@ export function updateAdminSettings(confidenceThreshold: number): Promise<AdminS
     method: 'PATCH',
     requireAuth: true,
     body: JSON.stringify({ confidence_threshold: confidenceThreshold }),
+  });
+}
+
+export function postTicketMessage(
+  ticketRef: string | number,
+  body: string,
+  isInternalNote: boolean
+): Promise<TicketDetail> {
+  return request<TicketDetail>(
+    `/api/tickets/${encodeURIComponent(String(ticketRef))}/messages`,
+    {
+      method: 'POST',
+      requireAuth: true,
+      body: JSON.stringify({ body, is_internal_note: isInternalNote }),
+    }
+  );
+}
+
+export function updateTicketStatus(
+  ticketRef: string | number,
+  status: TicketStatus
+): Promise<TicketDetail> {
+  return request<TicketDetail>(
+    `/api/tickets/${encodeURIComponent(String(ticketRef))}/status`,
+    {
+      method: 'PATCH',
+      requireAuth: true,
+      body: JSON.stringify({ status }),
+    }
+  );
+}
+
+export function draftTicketReply(ticketRef: string | number): Promise<DraftReplyResponse> {
+  return request<DraftReplyResponse>(
+    `/api/tickets/${encodeURIComponent(String(ticketRef))}/draft-reply`,
+    {
+      method: 'POST',
+      requireAuth: true,
+    }
+  );
+}
+
+export function fetchReportsSummary(): Promise<ReportsSummary> {
+  return request<ReportsSummary>('/api/reports/summary', {
+    requireAuth: true,
   });
 }

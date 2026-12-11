@@ -10,6 +10,7 @@ UrgencyLiteral = Literal["low", "medium", "high", "critical"]
 RuleCategoryLiteral = Literal["any", "billing", "technical", "security_incident", "account", "other"]
 RuleUrgencyLiteral = Literal["any", "low", "medium", "high", "critical"]
 RuleLanguageLiteral = Literal["any", "en", "hi", "bn", "hinglish", "banglish"]
+TicketStatusLiteral = Literal["open", "in_progress", "waiting", "resolved"]
 
 
 class TicketCreateRequest(BaseModel):
@@ -92,6 +93,10 @@ class TicketSummaryResponse(BaseModel):
     queue_id: int
     queue_name: str
     sla_due_at: Optional[datetime] = None
+    sla_remaining_seconds: Optional[int] = None
+    sla_breached: bool = False
+    first_responded_at: Optional[datetime] = None
+    resolved_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
     message_count: int = 0
@@ -119,6 +124,69 @@ class TicketClassifyRouteRequest(BaseModel):
     category: Optional[CategoryLiteral] = None
     urgency: Optional[UrgencyLiteral] = None
     queue_id: Optional[int] = Field(default=None, ge=1)
+
+
+class TicketMessageCreateRequest(BaseModel):
+    body: str = Field(..., min_length=1, max_length=20000)
+    is_internal_note: bool = False
+
+    @field_validator("body")
+    @classmethod
+    def strip_non_empty_body(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Message body cannot be empty or whitespace only.")
+        return cleaned
+
+
+class TicketStatusUpdateRequest(BaseModel):
+    status: TicketStatusLiteral
+
+
+class DraftReplyResponse(BaseModel):
+    draft: str
+    language: str
+    source: Literal["llm", "fallback"]
+
+
+class LanguageVolumeItem(BaseModel):
+    language: str
+    count: int
+    scripts: dict[str, int]
+
+
+class CategoryUrgencyItem(BaseModel):
+    category: str
+    count: int
+    low: int
+    medium: int
+    high: int
+    critical: int
+
+
+class LanguageAccuracyItem(BaseModel):
+    language: str
+    total_tickets: int
+    corrected_tickets: int
+    accuracy_pct: Optional[float] = None
+
+
+class ReportsSummaryResponse(BaseModel):
+    total_tickets: int
+    open_count: int
+    in_progress_count: int
+    waiting_count: int
+    resolved_count: int
+    sla_breached_count: int
+    avg_first_response_minutes: Optional[float] = None
+    overall_routing_accuracy_pct: Optional[float] = None
+    classified_tickets_count: int
+    corrected_routing_count: int
+    volume_by_language: List[LanguageVolumeItem]
+    volume_by_category: List[CategoryUrgencyItem]
+    volume_by_urgency: dict[str, int]
+    per_language_accuracy: List[LanguageAccuracyItem]
+    benchmark_report: Optional[dict] = None
 
 
 class RoutingRuleResponse(BaseModel):
