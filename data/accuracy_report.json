@@ -1,0 +1,66 @@
+{
+  "evaluated_at": "2026-12-10T12:48:40.008110+00:00",
+  "dataset_path": "C:\\cehpoint\\data\\synthetic_tickets.json",
+  "total_tickets": 600,
+  "mode": "ml_model",
+  "overall_macro_accuracy": {
+    "language_accuracy": 1.0,
+    "script_accuracy": 1.0,
+    "category_accuracy": 1.0,
+    "urgency_accuracy": 1.0
+  },
+  "per_language": {
+    "english": {
+      "language_code": "en",
+      "total": 120,
+      "language_accuracy": 1.0,
+      "script_accuracy": 1.0,
+      "category_accuracy": 1.0,
+      "urgency_accuracy": 1.0,
+      "avg_confidence": 0.9739,
+      "below_threshold_count": 0
+    },
+    "hindi": {
+      "language_code": "hi",
+      "total": 120,
+      "language_accuracy": 1.0,
+      "script_accuracy": 1.0,
+      "category_accuracy": 1.0,
+      "urgency_accuracy": 1.0,
+      "avg_confidence": 0.9586,
+      "below_threshold_count": 0
+    },
+    "bangla": {
+      "language_code": "bn",
+      "total": 120,
+      "language_accuracy": 1.0,
+      "script_accuracy": 1.0,
+      "category_accuracy": 1.0,
+      "urgency_accuracy": 1.0,
+      "avg_confidence": 0.9559,
+      "below_threshold_count": 0
+    },
+    "hinglish": {
+      "language_code": "hinglish",
+      "total": 120,
+      "language_accuracy": 1.0,
+      "script_accuracy": 1.0,
+      "category_accuracy": 1.0,
+      "urgency_accuracy": 1.0,
+      "avg_confidence": 0.9729,
+      "below_threshold_count": 0
+    },
+    "banglish": {
+      "language_code": "banglish",
+      "total": 120,
+      "language_accuracy": 1.0,
+      "script_accuracy": 1.0,
+      "category_accuracy": 1.0,
+      "urgency_accuracy": 1.0,
+      "avg_confidence": 0.9748,
+      "below_threshold_count": 0
+    }
+  },
+  "mismatch_count": 0,
+  "sample_mismatches": []
+}

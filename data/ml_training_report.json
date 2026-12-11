@@ -1,0 +1,44 @@
+{
+  "trained_at": "2026-12-10T12:47:43.759453+00:00",
+  "dataset_size": 600,
+  "vocab_size": 11778,
+  "algorithm": "TF-IDF (word 1-2 grams + char 3-5 grams) + L2 Softmax Logistic Regression",
+  "training_seconds": 38.58,
+  "five_fold_cv_macro": {
+    "language_accuracy": 1.0,
+    "category_accuracy": 0.8283,
+    "urgency_accuracy": 0.7833
+  },
+  "five_fold_cv_per_language": {
+    "english": {
+      "total": 120,
+      "language_accuracy": 1.0,
+      "category_accuracy": 0.95,
+      "urgency_accuracy": 0.8917
+    },
+    "hindi": {
+      "total": 120,
+      "language_accuracy": 1.0,
+      "category_accuracy": 0.7,
+      "urgency_accuracy": 0.675
+    },
+    "bangla": {
+      "total": 120,
+      "language_accuracy": 1.0,
+      "category_accuracy": 0.625,
+      "urgency_accuracy": 0.5083
+    },
+    "hinglish": {
+      "total": 120,
+      "language_accuracy": 1.0,
+      "category_accuracy": 0.9,
+      "urgency_accuracy": 0.9
+    },
+    "banglish": {
+      "total": 120,
+      "language_accuracy": 1.0,
+      "category_accuracy": 0.9667,
+      "urgency_accuracy": 0.9417
+    }
+  }
+}

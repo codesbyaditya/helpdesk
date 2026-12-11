@@ -1,0 +1,29 @@
+{
+  "app_name": "Cehpoint Support Desk",
+  "database_url": "sqlite:///./data/cehpoint_helpdesk.db",
+  "ml_model_path": "./data/ml_model.json",
+  "default_queue": "Triage",
+  "ticket_prefix": "CEH",
+  "ticket_start_number": 1001,
+  "allowed_staff_domain": "cehpoint.co.in",
+  "auth_token_expire_minutes": 480,
+  "llm_provider": "gemini",
+  "llm_endpoint": "https://generativelanguage.googleapis.com/v1beta/interactions",
+  "llm_model": "gemini-3.5-flash-lite",
+  "api_key_env": "GEMINI_API_KEY",
+  "gemini_api_key": "",
+  "confidence_threshold": 0.75,
+  "sla_minutes": {
+    "critical": 30,
+    "high": 120,
+    "medium": 480,
+    "low": 1440
+  },
+  "supported_languages": [
+    "english",
+    "hindi",
+    "bangla",
+    "hinglish",
+    "banglish"
+  ]
+}
